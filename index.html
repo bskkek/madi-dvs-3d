@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тренажёр ДВС 3D · МАДИ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>⚙</text></svg>">
+<style>
+:root{
+  --bg:#0b1016; --panel:#121a24; --panel2:#0e1520; --line:#223041;
+  --tx:#dfe7f1; --tx2:#93a4b8; --acc:#f59e0b; --acc2:#38bdf8;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{background:var(--bg); color:var(--tx); font-family:'Segoe UI',Tahoma,Arial,sans-serif; overflow:hidden}
+#app{display:flex; flex-direction:column; height:100vh}
+header{display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--panel2); border-bottom:1px solid var(--line)}
+header .brand h1{font-size:18px; font-weight:700; letter-spacing:.3px}
+header .brand h1 b{color:var(--acc)}
+header .brand .sub{font-size:11.5px; color:var(--tx2); display:block; margin-top:2px}
+.lang{margin-left:auto; display:flex; gap:6px}
+.lang button{background:#182231; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:6px 14px; cursor:pointer; font-size:13px}
+.lang button.on{background:var(--acc); color:#111; font-weight:700; border-color:var(--acc)}
+main{flex:1; display:flex; min-height:0}
+aside{width:300px; background:var(--panel2); border-right:1px solid var(--line); overflow-y:auto; padding:12px}
+#info{border-right:none; border-left:1px solid var(--line); width:310px}
+aside h2{font-size:13px; color:var(--acc); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px}
+.lesson{border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:var(--panel); overflow:hidden}
+.lesson>button{all:unset; display:block; width:100%; padding:10px 12px; cursor:pointer; font-size:13.5px; color:var(--tx)}
+.lesson>button:hover{background:#182231}
+.lesson>button .n{color:var(--acc); font-weight:700; margin-right:6px}
+.lesson .body{display:none; padding:2px 12px 12px; font-size:12.8px; line-height:1.55; color:var(--tx2)}
+.lesson.open .body{display:block}
+.lesson .body p{margin-bottom:8px}
+#info .card{border:1px solid var(--line); border-radius:10px; background:var(--panel); padding:12px; margin-bottom:10px}
+#info .pname{font-size:16px; font-weight:700; color:var(--acc)}
+#info .pname-ar{font-size:14px; color:var(--tx); margin-top:2px}
+#info .desc{font-size:12.8px; color:var(--tx2); line-height:1.55; margin-top:8px}
+#info .desc .alt{display:block; margin-top:6px; color:#7d8fa3}
+#glossary table{width:100%; border-collapse:collapse; font-size:12px}
+#glossary td{padding:5px 6px; border-bottom:1px solid #1b2735; color:var(--tx2)}
+#glossary td:first-child{color:var(--tx)}
+body.ar .lesson .body, body.ar .desc, body.ar .pname-ar, body.ar #glossary{direction:rtl; text-align:right}
+#stage{flex:1; position:relative; min-width:0}
+canvas#c{display:block; width:100%; height:100%}
+#hud{position:absolute; top:12px; left:12px; background:rgba(10,16,24,.78); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font-size:12.5px; pointer-events:none; backdrop-filter:blur(4px)}
+#hud .sname{color:var(--acc); font-weight:700; font-size:14px}
+#hud .fire{color:var(--tx2); font-size:11px; margin-top:2px}
+#hud .sar{color:var(--tx2); font-size:12px; direction:rtl}
+#tip{position:absolute; display:none; background:rgba(10,16,24,.9); border:1px solid var(--acc); color:var(--tx); border-radius:8px; padding:5px 10px; font-size:12.5px; pointer-events:none; z-index:5; white-space:nowrap}
+#tip .ar{color:var(--acc2); font-size:11.5px}
+#legend{position:absolute; bottom:12px; right:12px; background:rgba(10,16,24,.75); border:1px solid var(--line); border-radius:10px; padding:7px 10px; font-size:11px; color:var(--tx2)}
+#legend span{display:inline-block; width:9px; height:9px; border-radius:2px; margin:0 4px 0 12px}
+footer{display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--panel2); border-top:1px solid var(--line); flex-wrap:wrap}
+footer .grp{display:flex; align-items:center; gap:8px}
+footer label{font-size:12px; color:var(--tx2); white-space:nowrap}
+button.btn{background:#182231; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; font-size:12.5px}
+button.btn:hover{border-color:var(--acc2)}
+button.btn.run.on{background:#143d2b; border-color:#1f7a52; color:#7ff0b8}
+input[type=range]{width:180px; accent-color:var(--acc)}
+#stepLbl{font-size:12px; color:var(--acc2); min-width:220px}
+@media (max-width:980px){
+  main{flex-direction:column}
+  aside{width:100%; border:none; border-top:1px solid var(--line); max-height:180px}
+  #info{max-height:200px}
+  #stage{min-height:45vh}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <h1><b>ДВС 3D</b> · Тренажёр двигателя</h1>
+      <span class="sub" data-i="sub"></span>
+    </div>
+    <div class="lang">
+      <button id="lgRu" class="on">RU</button>
+      <button id="lgAr">عربي</button>
+    </div>
+  </header>
+  <main>
+    <aside id="lessons"><h2 data-i="lessons"></h2><div id="lessonList"></div></aside>
+    <section id="stage">
+      <canvas id="c"></canvas>
+      <div id="hud"></div>
+      <div id="tip"></div>
+      <div id="legend"></div>
+    </section>
+    <aside id="info">
+      <div class="card" id="partCard"><div class="desc" data-i="hint" id="hintText"></div></div>
+      <div class="card" id="glossary"><h2 data-i="glossary"></h2><table id="glTable"></table></div>
+    </aside>
+  </main>
+  <footer>
+    <div class="grp"><label data-i="explode"></label><input type="range" id="explode" min="0" max="100" value="0"></div>
+    <div class="grp"><button class="btn run" id="btnRun" data-i="run"></button></div>
+    <div class="grp"><label data-i="speed"></label><input type="range" id="speed" min="10" max="200" value="60"></div>
+    <div class="grp"><button class="btn" id="btnLabels" data-i="labels"></button></div>
+    <div class="grp"><button class="btn" id="btnAuto" data-i="autoRot"></button></div>
+    <div class="grp"><button class="btn" id="btnReset" data-i="resetView"></button></div>
+    <div class="grp"><button class="btn" id="btnStep" data-i="stepMode"></button><button class="btn" id="btnNext" style="display:none" data-i="next"></button><span id="stepLbl"></span></div>
+  </footer>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============ i18n ============ */
+const I = {
+ ru:{
+  sub:'МАДИ · учебный 3D-тренажёр для арабских студентов',
+  lessons:'УРОКИ', glossary:'Словарь терминов (рус/ар)',
+  explode:'Разборка / сборка', run:'▶ Запуск двигателя', stop:'■ Остановить',
+  speed:'Скорость', labels:'Подписи деталей', autoRot:'Автовращение', resetView:'Сброс вида',
+  stepMode:'Пошаговая сборка', next:'Далее ▸',
+  hint:'Нажмите на любую деталь модели, чтобы увидеть её название и назначение.',
+  fire:'Порядок работы: 1-3-4-2',
+  strokes:['Впуск','Сжатие','Рабочий ход','Выпуск'],
+  strokeOf:(s)=>'Такт цилиндра 1: '+s,
+  steps:['коленчатый вал','шатуны','поршни','головка блока','масляный поддон'],
+  stepN:(i,n,nm)=>'Шаг '+i+' из '+n+': '+nm,
+  stepStart:'Нажмите «Далее»: сборка начнётся', stepDone:'Сборка завершена ✔',
+  assembled:'Собран', exploded:'Разобран', desc:'Назначение:',
+  partName:(p)=>p.ru, partAlt:(p)=>p.ar, partDesc:(p)=>p.ruD, partDescAlt:(p)=>p.arD
+ },
+ ar:{
+  sub:'جامعة مادي · محاكي تعليمي ثلاثي الأبعاد للطلبة العرب',
+  lessons:'الدروس', glossary:'قاموس المصطلحات (عربي/روسي)',
+  explode:'تفكيك / تركيب', run:'▶ تشغيل المحرك', stop:'■ إيقاف',
+  speed:'السرعة', labels:'تسميات الأجزاء', autoRot:'دوران تلقائي', resetView:'إعادة الكاميرا',
+  stepMode:'تركيب خطوة بخطوة', next:'التالي ▸',
+  hint:'اضغط على أي جزء من النموذج لرؤية اسمه ووظيفته.',
+  fire:'ترتيب الإشعال: 1-3-4-2',
+  strokes:['سحب','انضغاط','شوط القدرة','عادم'],
+  strokeOf:(s)=>'شوط الأسطوانة 1: '+s,
+  steps:['عمود المرفق','أذرع التوصيل','المكابس','رأس المحرك','حوض الزيت'],
+  stepN:(i,n,nm)=>'الخطوة '+i+' من '+n+': '+nm,
+  stepStart:'اضغط «التالي» لبدء التركيب', stepDone:'اكتمل التركيب ✔',
+  assembled:'مُركّب', exploded:'مُفكّك', desc:'الوظيفة:',
+  partName:(p)=>p.ar, partAlt:(p)=>p.ru, partDesc:(p)=>p.arD, partDescAlt:(p)=>p.ruD
+ }
+};
+let lang='ru';
+const glows=[];
+const t=(k)=>I[lang][k];
+
+const PARTS={
+ block:{ru:'Блок цилиндров',ar:'كتلة الأسطوانات',
+  ruD:'Несущая основа двигателя. Внутри расточены цилиндры, по которым движутся поршни; проходят каналы охлаждающей жидкости и масла.',
+  arD:'القاعدة الحاملة للمحرك. تُخرَّط داخله الأسطوانات التي يتحرك فيها المكابس، وتمر فيه قنوات ماء التبريد والزيت.'},
+ liner:{ru:'Гильза цилиндра',ar:'أسطوانة (جلبة) المحرك',
+  ruD:'Рабочая поверхность цилиндра: по ней скользит поршень с кольцами. Изнутри полируется до зеркала.',
+  arD:'السطح الذي يعمل عليه المكبس وحلقاته داخل الأسطوانة، يُصقل من الداخل صقلًا عالي الدقة.'},
+ head:{ru:'Головка блока цилиндров',ar:'رأس المحرك (غطاء الأسطوانات)',
+  ruD:'Закрывает цилиндры сверху. В ней камера сгорания, клапаны и свечи. Вместе с поршнем образует камеру сгорания.',
+  arD:'يُغلق الأسطوانات من الأعلى، وفيه غرفة الاحتراق والصمامات والشموع. مع المكبس يشكّل غرفة الاحتراق.'},
+ piston:{ru:'Поршень',ar:'المكبس',
+  ruD:'Воспринимает давление газов и передаёт усилие через палец на шатун. Кольца уплотняют камеру и снимают масло со стенок.',
+  arD:'يستقبل ضغط الغازات وينقل القوة عبر المسمار إلى ذراع التوصيل. الحلقات تمنع تسرب الغازات وتضبط الزيت على الجدار.'},
+ rod:{ru:'Шатун',ar:'ذراع التوصيل',
+  ruD:'Соединяет поршень с коленвалом и преобразует возвратно-поступательное движение во вращательное.',
+  arD:'يصل المكبس بعمود المرفق ويحوّل الحركة الترددية المستقيمة إلى حركة دورانية.'},
+ crank:{ru:'Коленчатый вал',ar:'عمود المرفق',
+  ruD:'Главный вращающийся вал. Кривошипы принимают усилие от шатунов, противовесы уравновешивают силы инерции.',
+  arD:'العمود الدوار الرئيسي. أذرعه تستقبل قوة الأذرع الموصولة، والأثقال الموازنة توازن قوى القصور.'},
+ flywheel:{ru:'Маховик',ar:'دولاب الموازنة',
+  ruD:'Накапливает энергию рабочего хода и делает вращение равномерным. С зубчатым венцом для стартера.',
+  arD:'يخزّن طاقة شوط القدرة ويجعل الدوران منتظماً، وله تاج مسنن لسخّام التشغيل.'},
+ cam:{ru:'Распределительный вал',ar:'عمود الكامات',
+  ruD:'Вращается вдвое медленнее коленвала. Кулачки в нужный момент открывают клапаны.',
+  arD:'يدور بسرعة نصف سرعة عمود المرفق. الكامات تفتح الصمامات في التوقيت الصحيح.'},
+ valve:{ru:'Клапаны (впускной и выпускной)',ar:'الصمامان (السحب والعادم)',
+  ruD:'Впускной подаёт свежий заряд в цилиндр, выпускной выпускает отработавшие газы. Открываются кулачками, закрываются пружинами.',
+  arD:'صمام السحب يدخل الشحنة الجديدة، وصمام العادم يُخرج غازات الاحتراق. يفتحان بالكامات ويُغلقان بالنوابض.'},
+ plug:{ru:'Свеча зажигания',ar:'شمعة الإشعال',
+  ruD:'Даёт электрическую искру в конце такта сжатия и поджигает смесь. В дизеле вместо неё форсунка.',
+  arD:'تولّد شرارة كهربائية نهاية الانضغاط لإشعال الخليط. في محرك الديزل محلها حقنة الوقود.'},
+ pan:{ru:'Поддон картера',ar:'حوض الزيت (الكارتر)',
+  ruD:'Резервуар моторного масла в нижней части двигателя. Через маслозаборник масло поступает в насос.',
+  arD:'خزان زيت المحرك في الأسفل. يُسحب الزيت منه عبر السحّاحة إلى مضخة الزيت.'},
+ intake:{ru:'Впускной коллектор',ar:'قناة السحب (المشعب)',
+  ruD:'Распределяет свежий воздух или смесь по цилиндрам.',
+  arD:'يوزّع الهواء أو الخليط الجديد على الأسطوانات.'},
+ exhaust:{ru:'Выпускной коллектор',ar:'قناة العادم (المشعب)',
+  ruD:'Собирает отработавшие газы и отводит их в выпускную систему.',
+  arD:'يجمع غازات العادم ويوجهها إلى نظام التخارج.'}
+};
+
+const LESSONS=[
+ {focus:['piston','rod','crank'],ru:{title:'Как работать с тренажёром',body:[
+  'Мышью вращайте модель, колесом приближайте и отдаляйте.',
+  'Ползунок внизу разбирает и собирает двигатель. Кнопка «Запуск» вращает коленвал: поршни, клапаны и распредвал начинают работать.',
+  'Нажмите на любую деталь: справа появится её название и назначение на двух языках.',
+  'Режим «Пошаговая сборка» собирает двигатель деталь за деталью: так студенты учат порядок сборки.']},
+  ar:{title:'كيف تستخدم المحاكي',body:[
+  'حرّك النموذج بالفأرة، وقرّب وبعّد بعجلة الفأرة.',
+  'الشريط السفلي يفكك المحرك ويركّبه. زر التشغيل يدير عمود المرفق فتتحرك المكابس والصمامات وعمود الكامات.',
+  'اضغط على أي جزء ليظهر اسمه ووظيفته باللغتين على اليمين.',
+  'وضع «التركيب خطوة بخطوة» يركّب المحرك جزءًا بعد جزء لتعلّم ترتيب التجميع.']}},
+ {focus:['block','head','piston','crank'],ru:{title:'Общее устройство ДВС',body:[
+  'Двигатель внутреннего сгорания превращает тепловую энергию сгорающего топлива в механическую работу.',
+  'Несущая основа: блок цилиндров, сверху закрыт головкой блока. Внутри блока движутся поршни.',
+  'Поршни через шатуны связаны с коленчатым валом: это кривошипно-шатунный механизм (КШМ).',
+  'Газораспределительный механизм (ГРМ): распредвал, клапаны и привод, он вовремя подаёт свежий заряд и выпускает отработавшие газы.',
+  'Дополнительно работают системы: смазки, охлаждения, питания и (у бензиновых) зажигания.']},
+  ar:{title:'التركيب العام للمحرك',body:[
+  'يحوّل محرك الاحتراق الداخلي الطاقة الحرارية لاحتراق الوقود إلى شغل ميكانيكي.',
+  'القاعدة الحاملة: كتلة الأسطوانات، يُغلقها رأس المحرك من الأعلى، وداخلها تتحرك المكابس.',
+  'المكابس موصولة بعمود المرفق عبر أذرع التوصيل: هذه آلية المبيك والذراع.',
+  'آلية توزيع الغاز: عمود الكامات والصمامات ووسيلة التشغيل؛ تدخل الشحنة في وقتها وتُخرج العادم.',
+  'معها تعمل أنظمة التزيت والتبريد والتغذية والإشعال (في محركات البنزين).']}},
+ {focus:['piston','valve','plug'],ru:{title:'Рабочий цикл: 4 такта',body:[
+  'Цикл длится два оборота коленвала (720 градусов) и состоит из четырёх тактов. Следите за тактом цилиндра 1 в окне сверху слева.',
+  'Впуск: поршень идёт вниз, впускной клапан открыт, цилиндр заполняется смесью (или воздухом в дизеле).',
+  'Сжатие: оба клапана закрыты, поршень идёт вверх и сжимает заряд.',
+  'Рабочий ход: свеча даёт искру (в дизеле впрыскивается топливо, оно воспламеняется от сжатия), давление толкает поршень вниз. Это единственный такт, который даёт работу.',
+  'Выпуск: открывается выпускной клапан, поршень идёт вверх и выталкивает газы.',
+  'Порядок работы четырёхцилиндрового двигателя: 1-3-4-2.']},
+  ar:{title:'دورة العمل: أربعة أشواط',body:[
+  'تدوم الدورة لفتين من عمود المرفق (720 درجة) وتشمل أربعة أشواط. تابع شوط الأسطوانة 1 في النافذة العلوية.',
+  'السحب: ينزل المكبس ويفتح صمام السحب فتملأ الأسطوانة بالخليط (أو بالهواء في الديزل).',
+  'الانضغاط: الصمامان مغلقان ويصعد المكبس فيُضغط الشحنة.',
+  'شوط القدرة: الشمعة تُشعل (وفي الديزل تُحقن الوقود فيشتعل بالانضغاط) فيدفع الضغط المكبس نزولًا، وهو الشوط الوحيد المنتج للعمل.',
+  'العادم: يفتح صمام العادم ويصعد المكبس فيطرد الغازات.',
+  'ترتيب الإشعال في المحرك الرباعي: 1-3-4-2.']}},
+ {focus:['piston','rod','crank','flywheel'],ru:{title:'Кривошипно-шатунный механизм',body:[
+  'КШМ преобразует возвратно-поступательное движение поршней во вращение коленвала.',
+  'Состав: поршень с кольцами и пальцем, шатун, коленчатый вал с коренными и шатунными шейками, маховик.',
+  'Давление газов через поршень и шатун создаёт крутящий момент на кривошипе.',
+  'Маховик накапливает энергию рабочего хода и сглаживает неравномерность вращения.']},
+  ar:{title:'آلية المبيك والذراع (KShM)',body:[
+  'تحوّل الآلية الحركة الترددية للمكابس إلى دوران عمود المرفق.',
+  'مكوّناتها: المكبس بحلقاته ومسماره، ذراع التوصيل، عمود المرفق بمجاريه الوسطية وطرفية، ودولاب الموازنة.',
+  'ضغط الغازات عبر المكبس والذراع يولّد عزم دوران على ذراع المرفق.',
+  'دولاب الموازنة يخزّن طاقة شوط القدرة وينعّم تفاوت الدوران.']}},
+ {focus:['cam','valve'],ru:{title:'Газораспределительный механизм (ГРМ)',body:[
+  'ГРМ вовремя открывает и закрывает клапаны. Распредвал вращается вдвое медленнее коленвала.',
+  'Кулачок нажимает на клапан: впускной открывается на такте впуска, выпускной на такте выпуска.',
+  'Пружины возвращают клапаны на сёдла. Привод распредвала: ремень или цепь ГРМ.',
+  'Фазы газораспределения: моменты открытия и закрытия клапанов в градусах поворота коленвала.']},
+  ar:{title:'آلية توزيع الغاز',body:[
+  'تفتح الآلية الصمامات وتغلقها في توقيتها. عمود الكامات يدور بسرعة نصف سرعة عمود المرفق.',
+  'الكامة تضغط الصمام: صمام السحب يفتح في شوط السحب وصمام العادم في شوط العادم.',
+  'النوابض تُرجع الصمامات إلى مقاعدها. تشغيل عمود الكامات بحزام أو سلسلة التوقيت.',
+  'أطوار التوزيع: لحظات فتح الصمامات وإغلاقها مقاسة بدرجات دوران عمود المرفق.']}},
+ {focus:['pan'],ru:{title:'Системы двигателя',body:[
+  'Смазочная система: масло из поддона через маслозаборник и насос идёт к подшипникам, стенкам цилиндров и ГРМ; снижает трение и уносит тепло.',
+  'Система охлаждения: жидкость омывает гильзы и головку, помпа гонит её через радиатор, термостат держит рабочую температуру.',
+  'Система питания: подаёт воздух и топливо (карбюратор или впрыск). У дизеля топливо впрыскивается в сжатый воздух.',
+  'Система зажигания (бензиновые): катушка и свеча поджигают смесь в конце сжатия.']},
+  ar:{title:'أنظمة المحرك',body:[
+  'نظام التزيت: الزيت من الحوض عبر السحّاحة والمضخة إلى المحامل وجدران الأسطوانات وآلية التوزيع؛ يقلل الاحتكاك ويحمل الحرارة.',
+  'نظام التبريد: الماء يغمر الجلبان والرأس، والمضخة تدفعه عبر المبرد، والصمام الحراري يضبط درجة الحرارة.',
+  'نظام التغذية: يمد الهواء والوقود (كاربراتور أو حقن). في الديزل يُحقن الوقود في هواء مضغوط.',
+  'نظام الإشعال (للبنزين): الملف والشمعة تُشعلان الخليط نهاية الانضغاط.']}}
+];
+
+const GLOSSARY=[
+ ['Двигатель внутреннего сгорания','محرك الاحتراق الداخلي'],
+ ['Блок цилиндров','كتلة الأسطوانات'],
+ ['Головка блока','رأس المحرك'],
+ ['Поршень','المكبس'],
+ ['Поршневые кольца','حلقات المكبس'],
+ ['Поршневой палец','مسمار المكبس'],
+ ['Шатун','ذراع التوصيل'],
+ ['Коленчатый вал','عمود المرفق'],
+ ['Маховик','دولاب الموازنة'],
+ ['Распределительный вал','عمود الكامات'],
+ ['Клапан впускной','صمام السحب'],
+ ['Клапан выпускной','صمام العادم'],
+ ['Свеча зажигания','شمعة الإشعال'],
+ ['Такт','شوط'],
+ ['Впуск','السحب'],
+ ['Сжатие','الانضغاط'],
+ ['Рабочий ход','شوط القدرة'],
+ ['Выпуск','العادم'],
+ ['Смазка','التزيت'],
+ ['Охлаждение','التبريد'],
+ ['Ремень ГРМ','حزام التوقيت']
+];
+
+/* ============ three.js scene ============ */
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0b1016);
+scene.fog=new THREE.Fog(0x0b1016,12,26);
+const camera=new THREE.PerspectiveCamera(42,1,0.1,100);
+camera.position.set(4.2,3.0,6.4);
+const controls=new OrbitControls(camera,canvas);
+controls.target.set(0,1.5,0);
+controls.enableDamping=true; controls.dampingFactor=0.08;
+controls.maxDistance=16; controls.minDistance=2.2;
+
+scene.add(new THREE.HemisphereLight(0xbcd3ee,0x141a22,0.9));
+const d1=new THREE.DirectionalLight(0xffffff,1.6); d1.position.set(5,8,4); scene.add(d1);
+const d2=new THREE.DirectionalLight(0x88aaff,0.5); d2.position.set(-6,4,-5); scene.add(d2);
+const pt=new THREE.PointLight(0xffb347,0.6,12); pt.position.set(0,1.5,3); scene.add(pt);
+
+const platform=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.6,0.08,48),
+ new THREE.MeshStandardMaterial({color:0x1a2230,metalness:0.2,roughness:0.9}));
+platform.position.y=-0.92; scene.add(platform);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(3.45,0.02,8,64),
+ new THREE.MeshBasicMaterial({color:0x2b3b52}));
+ring.rotation.x=Math.PI/2; ring.position.y=-0.88; scene.add(ring);
+
+const engine=new THREE.Group(); engine.position.y=0.85; scene.add(engine);
+
+/* materials (fresh clones per part for highlighting) */
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,metalness:o.m??0.75,roughness:o.r??0.4,transparent:o.t??false,opacity:o.o??1,emissive:0x000000,side:o.side??THREE.FrontSide});
+const pidMeshes={};
+function reg(id,group,off,extra){
+ group.traverse(o=>{if(o.isMesh){o.userData.pid=id;(pidMeshes[id]=pidMeshes[id]||[]).push(o);}});
+ PARTS[id]=PARTS[id]||{};
+ PARTS[id].group=group; PARTS[id].off=off; PARTS[id].t=0; PARTS[id].target=0;
+ engine.add(group);
+}
+const G=()=>new THREE.Group();
+const mesh=(geo,m)=>new THREE.Mesh(geo,m);
+const cylX=(r,len,seg=24)=>{const g=new THREE.CylinderGeometry(r,r,len,seg);g.rotateZ(Math.PI/2);return g;};
+
+/* ---- block ---- */
+{
+ const g=G();
+ const blk=mesh(new THREE.BoxGeometry(3.5,1.35,0.86),M(0x5f6b7d,{t:true,o:0.34,m:0.3,r:0.7}));
+ blk.position.y=1.025; g.add(blk);
+ const deck=mesh(new THREE.BoxGeometry(3.5,0.05,0.86),M(0x6d7889,{o:0.85,t:true,m:0.4,r:0.6}));
+ deck.position.y=1.675; g.add(deck);
+ reg('block',g,new THREE.Vector3(0,0,0));
+}
+/* ---- liners ---- */
+{
+ const g=G();
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*0.78;
+  const lin=mesh(new THREE.CylinderGeometry(0.30,0.30,1.12,28,1,true),M(0x9fb0c4,{t:true,o:0.38,m:0.9,r:0.25,side:THREE.DoubleSide}));
+  lin.position.set(x,1.06,0); g.add(lin);
+ }
+ reg('liner',g,new THREE.Vector3(0,0.55,0));
+}
+/* ---- head group (head, valves, cam, plugs, manifolds) ---- */
+{
+ const g=G();
+ const hb=mesh(new THREE.BoxGeometry(3.5,0.45,0.86),M(0x8b95a5,{t:true,o:0.6,m:0.5,r:0.55}));
+ hb.position.y=1.845; g.add(hb);
+ const cover=mesh(new THREE.BoxGeometry(3.2,0.18,0.6),M(0x9aa4b4,{t:true,o:0.5,m:0.5,r:0.5}));
+ cover.position.y=2.16; g.add(cover);
+ const valveParts=[];
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*0.78;
+  for(const [dz,type] of [[0.18,'in'],[-0.18,'ex']]){
+   const vg=G();
+   const stem=mesh(new THREE.CylinderGeometry(0.024,0.024,0.5,10),M(0xc9d2dd,{m:0.9,r:0.3}));
+   stem.position.y=0.25; vg.add(stem);
+   const disc=mesh(new THREE.CylinderGeometry(0.085,0.07,0.035,16),M(type==='in'?0x4da3ff:0xb3543e,{m:0.85,r:0.35}));
+   disc.position.y=0.005; vg.add(disc);
+   const sp1=mesh(new THREE.TorusGeometry(0.055,0.011,8,20),M(0xaeb8c6,{m:0.7,r:0.5}));
+   sp1.rotation.x=Math.PI/2; sp1.position.y=0.16; vg.add(sp1);
+   const sp2=sp1.clone(); sp2.position.y=0.26; vg.add(sp2);
+   vg.position.set(x+ (type==='in'?-0.10:0.10),1.72,dz);
+   vg.userData.type=type; vg.userData.baseY=1.72;
+   g.add(vg); valveParts.push(vg);
+  }
+  const plugMetal=mesh(cylX(0.05,0.07,10),M(0xc0c8d4,{m:0.9,r:0.3}));
+  plugMetal.position.set(x,2.10,0); g.add(plugMetal);
+  const plugCer=mesh(new THREE.CylinderGeometry(0.037,0.037,0.15,10),M(0xe8e2d0,{m:0.1,r:0.6}));
+  plugCer.position.set(x,2.20,0); g.add(plugCer);
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,10),
+   new THREE.MeshBasicMaterial({color:0xffdd88,transparent:true,opacity:0}));
+  glow.position.set(x,2.02,0); glow.userData.isGlow=true; g.add(glow); glows.push(glow);
+ }
+ const cam=mesh(cylX(0.05,3.3,16),M(0x55606e,{m:0.85,r:0.35}));
+ cam.position.set(0,2.30,0); g.add(cam);
+ const lobes=[];
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*0.78;
+  for(const [dx,dz,ph] of [[-0.10,0.18,0],[0.10,-0.18,Math.PI]]){
+   const lb=mesh(new THREE.BoxGeometry(0.09,0.16,0.11),M(0x6c7a8a,{m:0.8,r:0.35}));
+   lb.position.set(x+dx,2.30,dz); g.add(lb); lobes.push(lb);
+  }
+ }
+ const sprocket=mesh(cylX(0.24,0.05,28),M(0x77828f,{m:0.85,r:0.4}));
+ sprocket.position.set(-1.62,2.30,0); g.add(sprocket);
+ const man1=mesh(cylX(0.09,3.2,16),M(0x2f6fb3,{t:true,o:0.55,m:0.4,r:0.5}));
+ man1.position.set(0,1.93,0.56); g.add(man1);
+ const man2=mesh(cylX(0.09,3.2,16),M(0x8a4034,{t:true,o:0.55,m:0.4,r:0.5}));
+ man2.position.set(0,1.93,-0.56); g.add(man2);
+ reg('head',g,new THREE.Vector3(0,1.5,0));
+ g.userData.valves=valveParts; g.userData.cam=cam; g.userData.lobes=lobes;
+}
+/* ---- crank group ---- */
+let crankG, flywheel, pulley;
+{
+ crankG=G();
+ const shaftMat=M(0x4a5361,{m:0.9,r:0.3});
+ const phases=[0,Math.PI,Math.PI,0];
+ const xs=[-1.17,-0.39,0.39,1.17];
+ for(let k=0;k<5;k++){
+  const j=mesh(cylX(0.085,0.46),shaftMat);
+  j.position.set(-0.78+k*0.39,0,0); crankG.add(j);
+ }
+ const stubL=mesh(cylX(0.085,0.44),shaftMat); stubL.position.set(-1.52,0,0); crankG.add(stubL);
+ const stubR=mesh(cylX(0.085,0.44),shaftMat); stubR.position.set(1.52,0,0); crankG.add(stubR);
+ for(let i=0;i<4;i++){
+  const a=phases[i], x=xs[i];
+  for(const s of [-0.075,0.075]){
+   const web=mesh(new THREE.BoxGeometry(0.09,0.52,0.2),M(0x3f4854,{m:0.85,r:0.4}));
+   web.position.set(x+s,Math.cos(a)*0.2,Math.sin(a)*0.2);
+   web.rotation.x=a; crankG.add(web);
+   const cw=mesh(new THREE.BoxGeometry(0.09,0.3,0.44),M(0x39414c,{m:0.85,r:0.45}));
+   cw.position.set(x+s,-Math.cos(a)*0.26,-Math.sin(a)*0.26);
+   cw.rotation.x=a; crankG.add(cw);
+  }
+  const pin=mesh(cylX(0.075,0.2,18),M(0x8d97a6,{m:0.9,r:0.25}));
+  pin.position.set(x,Math.cos(a)*0.4,Math.sin(a)*0.4); crankG.add(pin);
+ }
+ flywheel=mesh(new THREE.CylinderGeometry(0.52,0.52,0.08,40),M(0x6b7684,{m:0.85,r:0.4}));
+ flywheel.rotation.z=Math.PI/2; flywheel.position.set(1.86,0,0);
+ const rim=mesh(new THREE.TorusGeometry(0.5,0.035,8,48),M(0x8d97a6,{m:0.9,r:0.3}));
+ rim.rotation.y=Math.PI/2; rim.position.set(1.86,0,0); flywheel.add(rim);
+ crankG.add(flywheel);
+ pulley=mesh(new THREE.CylinderGeometry(0.17,0.17,0.07,24),M(0x77828f,{m:0.85,r:0.4}));
+ pulley.rotation.z=Math.PI/2; pulley.position.set(-1.86,0,0);
+ const belt=mesh(new THREE.TorusGeometry(0.175,0.015,8,32),M(0x22282f,{m:0.1,r:0.9}));
+ belt.rotation.y=Math.PI/2; belt.position.set(-1.86,0,0); crankG.add(belt);
+ crankG.add(pulley);
+ reg('crank',crankG,new THREE.Vector3(0,-0.8,0));
+ PARTS.crank.extra={flywheel,baseX:1.86,dx:1.2};
+ PARTS.crank.pulley=pulley;
+}
+/* ---- pistons ---- */
+{
+ const g=G(); const ps=[];
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*0.78, pg=G();
+  const crown=mesh(new THREE.CylinderGeometry(0.265,0.265,0.24,28),M(0xd9dde3,{m:0.8,r:0.35}));
+  crown.position.y=0.10; pg.add(crown);
+  const dome=mesh(new THREE.SphereGeometry(0.26,24,12,0,Math.PI*2,0,Math.PI/2),M(0xd9dde3,{m:0.8,r:0.35}));
+  dome.scale.y=0.18; dome.position.y=0.215; pg.add(dome);
+  for(let r=0;r<3;r++){
+   const ringM=mesh(new THREE.TorusGeometry(0.272,0.011,8,32),M(0x2e3540,{m:0.6,r:0.6}));
+   ringM.rotation.x=Math.PI/2; ringM.position.y=0.16-r*0.055; pg.add(ringM);
+  }
+  const skirt=mesh(new THREE.CylinderGeometry(0.26,0.245,0.2,28),M(0xc4cad2,{m:0.8,r:0.4}));
+  skirt.position.y=-0.09; pg.add(skirt);
+  const pin=mesh(cylX(0.045,0.5,12),M(0x9aa5b3,{m:0.9,r:0.25}));
+  pin.position.y=0.0; pg.add(pin);
+  pg.position.set(x,0,0);
+  g.add(pg); ps.push({g:pg,x});
+ }
+ reg('piston',g,new THREE.Vector3(0,1.05,0));
+ PARTS.piston.cyls=ps;
+}
+/* ---- rods ---- */
+{
+ const g=G(); const rs=[];
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*0.78, rg=G();
+  const shaft=mesh(new THREE.BoxGeometry(0.13,0.86,0.07),M(0x8791a0,{m:0.8,r:0.35}));
+  rg.add(shaft);
+  const beam=mesh(new THREE.CylinderGeometry(0.035,0.035,0.86,10),M(0x8791a0,{m:0.8,r:0.35}));
+  rg.add(beam);
+  const big=mesh(new THREE.TorusGeometry(0.13,0.045,10,24),M(0x9aa5b3,{m:0.9,r:0.3}));
+  big.position.y=-0.5; rg.add(big);
+  const cap=mesh(new THREE.CylinderGeometry(0.15,0.15,0.09,20),M(0x9aa5b3,{m:0.9,r:0.3}));
+  cap.position.y=-0.5; rg.add(cap);
+  const small=mesh(new THREE.TorusGeometry(0.075,0.03,10,20),M(0x9aa5b3,{m:0.9,r:0.3}));
+  small.position.y=0.5; rg.add(small);
+  rg.position.set(x,0,0);
+  g.add(rg); rs.push({g:rg,x});
+ }
+ reg('rod',g,new THREE.Vector3(0,0.55,0));
+ PARTS.rod.rods=rs;
+}
+/* ---- oil pan ---- */
+{
+ const g=G();
+ const pan=mesh(new THREE.BoxGeometry(3.2,0.6,0.8),M(0x3a424e,{t:true,o:0.7,m:0.6,r:0.5}));
+ pan.position.y=-0.25; g.add(pan);
+ const oil=mesh(new THREE.BoxGeometry(3.0,0.28,0.66),M(0x8a6d1e,{m:0.2,r:0.8,o:0.85,t:true}));
+ oil.position.y=-0.38; g.add(oil);
+ reg('pan',g,new THREE.Vector3(0,-1.15,0));
+}
+/* ---- labels ---- */
+function makeLabel(txt){
+ const c=document.createElement('canvas'); c.width=256; c.height=64;
+ const x=c.getContext('2d');
+ x.fillStyle='rgba(10,16,24,0.85)'; x.beginPath(); x.roundRect(2,2,252,58,14); x.fill();
+ x.strokeStyle='#f59e0b'; x.lineWidth=2; x.stroke();
+ x.fillStyle='#f1f5fa'; x.font='600 26px Segoe UI, Arial'; x.textAlign='center'; x.textBaseline='middle';
+ x.fillText(txt,128,34);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));
+ sp.scale.set(1.15,0.29,1); return sp;
+}
+const labelDefs=[
+ ['block','Блок цилиндров',[0,1.05,0.5]],['head','Головка блока',[0,2.0,0.5]],
+ ['piston','Поршень',[-1.17,1.5,0.3]],['crank','Коленвал',[0.6,-0.05,0.45]],
+ ['flywheel','Маховик',[1.86,0.6,0]],['cam','Распредвал',[1.2,2.45,0.2]],
+ ['pan','Поддон',[0,-0.55,0.45]],['rod','Шатун',[1.55,0.75,0.3]],
+ ['valve','Клапаны',[-0.8,2.35,0.3]],['plug','Свеча',[0.6,2.6,0]]
+];
+const labelGroup=G();
+for(const [id,txt,pos] of labelDefs){
+ const sp=makeLabel(txt); sp.position.set(...pos); sp.visible=false;
+ sp.userData.pid=id; labelGroup.add(sp);
+}
+engine.add(labelGroup);
+
+/* ============ kinematics & animation state ============ */
+const NC=4, R=0.4, L=1.0;
+const phases=[0,Math.PI,Math.PI,0];
+const xs=[-1.17,-0.39,0.39,1.17];
+let theta=0, running=false, speedFactor=1.0, autoRot=false, labelsOn=false;
+
+const pistonY=(a)=>R*Math.cos(a)+Math.sqrt(L*L-R*R*Math.sin(a)*Math.sin(a));
+
+function kinematics(dt){
+ const tP=PARTS.piston.t, tR=PARTS.rod.t, tC=PARTS.crank.t, tH=PARTS.head.t;
+ crankG.rotation.x=theta;
+ crankG.position.y=-0.8*tC;
+ flywheel.position.x=1.86+1.2*tC; pulley.position.x=-1.86-1.0*tC;
+ for(let i=0;i<NC;i++){
+  const a=theta+phases[i], x=xs[i];
+  const py=pistonY(a)+1.05*tP;
+  const ps=PARTS.piston.cyls[i].g;
+  ps.position.set(x,py,0);
+  const cyy=R*Math.cos(a) - 0.8*tC;
+  const czz=R*Math.sin(a);
+  const dy=py-cyy, dz=-czz;
+  const rg=PARTS.rod.rods[i].g;
+  const dist=Math.sqrt(dy*dy+dz*dz)||0.001;
+  rg.position.set(x,cyy+dy/2*(dist?1:1),czz+dz/2);
+  rg.rotation.x=Math.atan2(dz,dy);
+ }
+ if(tH<0.05){
+  const vg=PARTS.head.group.userData.valves;
+  for(let i=0;i<NC;i++){
+   let psi=(theta+phases[i])%(Math.PI*4); if(psi<0)psi+=Math.PI*4;
+   const liftIn=Math.max(0,Math.sin(psi))*0.09;
+   const liftEx=psi>Math.PI*3?Math.max(0,Math.sin(psi-Math.PI*3))*0.09:0;
+   const vIn=vg[i*2], vEx=vg[i*2+1];
+   vIn.position.y=vIn.userData.baseY-liftIn;
+   vEx.position.y=vEx.userData.baseY-liftEx;
+  }
+  PARTS.head.group.userData.cam.rotation.x=theta/2;
+  let k=0;
+  for(let i=0;i<NC;i++){
+   for(const [dx,ph] of [[-0.10,0],[0.10,Math.PI]]){
+    PARTS.head.group.userData.lobes[k].rotation.x=theta/2+ph; k++;
+   }
+  }
+  let p=0;
+  for(let i=0;i<NC;i++){
+   let psi=(theta+phases[i])%(Math.PI*4); if(psi<0)psi+=Math.PI*4;
+   const near=Math.abs(psi-Math.PI*2)<0.22*Math.PI;
+   glows[i].material.opacity=near?0.95:0;
+  }
+ } else { for(const gl of glows) gl.material.opacity=0; }
+}
+
+/* ============ UI state ============ */
+const $=(s)=>document.querySelector(s);
+let stepMode=false, stepIdx=0;
+const STEP_ORDER=['crank','rod','piston','head','pan'];
+
+function setAllTargets(v){ for(const id in PARTS){PARTS[id].target=v;} }
+function applyExplodeSlider(){
+ const v=+$('#explode').value/100;
+ exitStep(); setAllTargets(v);
+ if(v>0.05) running=false, updateRunBtn();
+}
+function exitStep(){ stepMode=false; $('#btnNext').style.display='none'; $('#stepLbl').textContent=''; }
+
+$('#explode').addEventListener('input',applyExplodeSlider);
+function updateRunBtn(){ const b=$('#btnRun'); b.textContent=running?t('stop'):t('run'); b.classList.toggle('on',running); }
+$('#btnRun').addEventListener('click',()=>{
+ if(PARTS.head.t>0.05||PARTS.piston.t>0.05){ setAllTargets(0); $('#explode').value=0; exitStep(); }
+ running=!running; updateRunBtn();
+});
+$('#speed').addEventListener('input',(e)=>{speedFactor=+e.target.value/60;});
+$('#btnLabels').addEventListener('click',()=>{
+ labelsOn=!labelsOn; labelGroup.children.forEach(s=>s.visible=labelsOn);
+ $('#btnLabels').classList.toggle('on',labelsOn);
+});
+$('#btnAuto').addEventListener('click',()=>{autoRot=!autoRot; controls.autoRotate=autoRot; controls.autoRotateSpeed=1.2; $('#btnAuto').classList.toggle('on',autoRot);});
+$('#btnReset').addEventListener('click',()=>{camera.position.set(4.2,3.0,6.4); controls.target.set(0,1.5,0);});
+$('#btnStep').addEventListener('click',()=>{
+ setAllTargets(1); $('#explode').value=100; running=false; updateRunBtn();
+ stepMode=true; stepIdx=0;
+ $('#btnNext').style.display=''; $('#stepLbl').textContent=t('stepStart');
+});
+$('#btnNext').addEventListener('click',()=>{
+ if(!stepMode) return;
+ if(stepIdx<STEP_ORDER.length){
+  PARTS[STEP_ORDER[stepIdx]].target=0;
+  $('#stepLbl').textContent=t('stepN')(stepIdx+1,STEP_ORDER.length,t('steps')[stepIdx]);
+  stepIdx++;
+ } else {
+  $('#stepLbl').textContent=t('stepDone');
+ }
+});
+
+/* ---- lessons ---- */
+function renderLessons(){
+ const box=$('#lessonList'); box.innerHTML='';
+ LESSONS.forEach((ls,i)=>{
+  const d=ls[lang];
+  const div=document.createElement('div'); div.className='lesson';
+  const b=document.createElement('button');
+  b.innerHTML='<span class="n">'+(i+1)+'.</span>'+d.title;
+  const body=document.createElement('div'); body.className='body';
+  body.innerHTML=d.body.map(p=>'<p>'+p+'</p>').join('');
+  b.addEventListener('click',()=>{
+   const open=div.classList.contains('open');
+   document.querySelectorAll('.lesson').forEach(x=>x.classList.remove('open'));
+   if(!open){ div.classList.add('open'); highlightFocus(ls.focus); }
+  });
+  div.appendChild(b); div.appendChild(body); box.appendChild(div);
+ });
+}
+function highlightFocus(ids){
+ ids.forEach(id=>setEmissive(id,0x5a3c10));
+ setTimeout(()=>ids.forEach(id=>setEmissive(id,selected===id?0x7a4a10:0x000000)),1800);
+}
+function renderGlossary(){
+ const tbl=$('#glTable'); tbl.innerHTML='';
+ GLOSSARY.forEach(([ru,ar])=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=lang==='ru'?'<td>'+ru+'</td><td>'+ar+'</td>':'<td>'+ar+'</td><td>'+ru+'</td>';
+  tbl.appendChild(tr);
+ });
+}
+
+/* ---- info panel & selection ---- */
+let selected=null;
+function showPart(id){
+ const p=PARTS[id], card=$('#partCard');
+ card.innerHTML='<div class="pname">'+t('partName')(p)+'</div>'+
+ '<div class="pname-ar">'+t('partAlt')(p)+'</div>'+
+ '<div class="desc"><b>'+t('desc')+'</b> '+t('partDesc')(p)+'<span class="alt">'+t('partDescAlt')(p)+'</span></div>';
+}
+function setEmissive(id,hex){
+ (pidMeshes[id]||[]).forEach(m=>{ if(m.material.emissive) m.material.emissive.setHex(hex); });
+}
+function selectPart(id){
+ if(selected&&selected!==id) setEmissive(selected,0x000000);
+ selected=id; setEmissive(id,0x7a4a10); showPart(id);
+}
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2();
+function pickPart(){
+ const hits=ray.intersectObjects(engine.children,true).filter(h=>h.object.userData.pid&&h.object.visible);
+ if(!hits.length) return null;
+ const first=hits[0];
+ if((first.object.userData.pid==='block'||first.object.userData.pid==='liner')){
+  const alt=hits.find(h=>h.object.userData.pid!=='block'&&h.object.userData.pid!=='liner'&&h.distance<first.distance+0.35);
+  if(alt) return alt.object.userData.pid;
+ }
+ return first.object.userData.pid;
+}
+let downPos=null;
+canvas.addEventListener('pointerdown',(e)=>{downPos=[e.clientX,e.clientY];});
+canvas.addEventListener('pointerup',(e)=>{
+ if(!downPos) return;
+ const dx=e.clientX-downPos[0], dy=e.clientY-downPos[1];
+ if(dx*dx+dy*dy<25){
+  const r=canvas.getBoundingClientRect();
+  ptr.x=((e.clientX-r.left)/r.width)*2-1; ptr.y=-((e.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(ptr,camera);
+  const pick=pickPart();
+  if(pick) selectPart(pick);
+ }
+ downPos=null;
+});
+canvas.addEventListener('pointermove',(e)=>{
+ const r=canvas.getBoundingClientRect();
+ ptr.x=((e.clientX-r.left)/r.width)*2-1; ptr.y=-((e.clientY-r.top)/r.height)*2+1;
+ ray.setFromCamera(ptr,camera);
+ const found=pickPart();
+ const tip=$('#tip');
+ if(found&&PARTS[found]){
+  tip.style.display='block'; tip.style.left=(e.clientX-r.left+14)+'px'; tip.style.top=(e.clientY-r.top+10)+'px';
+  tip.innerHTML=PARTS[found].ru+'<div class="ar">'+PARTS[found].ar+'</div>';
+  if(hovered&&hovered!==found&&hovered!==selected) setEmissive(hovered,0x000000);
+  if(found!==selected) setEmissive(found,0x2a2f4a);
+  hovered=found;
+ } else {
+  tip.style.display='none';
+  if(hovered&&hovered!==selected) setEmissive(hovered,0x000000);
+  hovered=null;
+ }
+});
+let hovered=null;
+
+/* ---- hud & legend ---- */
+const STROKE_COLORS=['#38bdf8','#a78bfa','#f59e0b','#94a3b8'];
+function renderLegend(){
+ $('#legend').innerHTML=lang==='ru'
+  ?'<b>Такты:</b> '+'<span style="background:#38bdf8"></span>впуск<span style="background:#a78bfa"></span>сжатие<span style="background:#f59e0b"></span>рабочий ход<span style="background:#94a3b8"></span>выпуск'
+  :'<b>الأشواط:</b> '+'<span style="background:#38bdf8"></span>سحب<span style="background:#a78bfa"></span>انضغاط<span style="background:#f59e0b"></span>شوط القدرة<span style="background:#94a3b8"></span>عادم';
+}
+function renderHud(){
+ let psi=(theta+phases[0])%(Math.PI*4); if(psi<0)psi+=Math.PI*4;
+ const idx=Math.min(3,Math.floor(psi/Math.PI));
+ $('#hud').innerHTML='<div class="sname" style="color:'+STROKE_COLORS[idx]+'">'+t('strokeOf')(t('strokes')[idx])+'</div>'+
+ '<div class="fire">'+t('fire')+'</div><div class="sar">'+t('strokes').join(' · ')+'</div>';
+}
+
+/* ---- language ---- */
+function setLang(l){
+ lang=l; document.body.classList.toggle('ar',l==='ar');
+ $('#lgRu').classList.toggle('on',l==='ru'); $('#lgAr').classList.toggle('on',l==='ar');
+ document.querySelectorAll('[data-i]').forEach(el=>{
+  const k=el.getAttribute('data-i'); if(typeof t(k)==='string') el.textContent=t(k);
+ });
+ renderLessons(); renderGlossary(); renderLegend(); updateRunBtn();
+ if(selected) showPart(selected);
+}
+$('#lgRu').addEventListener('click',()=>setLang('ru'));
+$('#lgAr').addEventListener('click',()=>setLang('ar'));
+
+/* ---- resize & loop ---- */
+function resize(){
+ const st=$('#stage');
+ const w=st.clientWidth,h=st.clientHeight;
+ renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize); resize();
+
+const clock=new THREE.Clock();
+function tick(){
+ const dt=Math.min(clock.getDelta(),0.05);
+ for(const id in PARTS){ const p=PARTS[id]; p.t+=(p.target-p.t)*Math.min(1,dt*4); if(Math.abs(p.target-p.t)<0.005)p.t=p.target; }
+ if(running&&PARTS.head.t<0.05) theta+=dt*4.2*speedFactor;
+ for(const id of ['head','pan','liner','block']){
+  const p=PARTS[id];
+  p.group.position.set(p.off.x*p.t,p.off.y*p.t,p.off.z*p.t);
+ }
+ kinematics(dt);
+ renderHud();
+ controls.update();
+ renderer.render(scene,camera);
+ requestAnimationFrame(tick);
+}
+setLang('ru');
+tick();
+</script>
+</body>
+</html>
